@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TerraKin — World Buddy Adventure (3D)</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="viewport">
+    <canvas id="gameCanvas" aria-label="TerraKin 3D World Creature Adventure"></canvas>
+
+    <!-- Floating 3D-projected labels, damage pops & buddy hearts -->
+    <div id="worldOverlay" class="world-overlay" aria-hidden="true"></div>
+
+    <!-- ==================== OVERWORLD HUD ==================== -->
+    <div id="hud" class="hud hidden">
+      <!-- Top-Left: Region Banner, Emblems & Satchel -->
+      <div class="hud-top-left">
+        <div class="glass-card region-card">
+          <div class="region-top">
+            <span id="regionFlag" class="region-flag">🧭</span>
+            <div>
+              <div id="regionName" class="region-name">Compass Harbor</div>
+              <div id="regionSub" class="region-sub">Starter Town • Safe Hub</div>
+            </div>
+          </div>
+          <div class="emblem-bar" title="World Emblems Collected">
+            <span id="emb_blossom" class="emblem-slot" title="Blossom Emblem (Sakura Valley)">🌸</span>
+            <span id="emb_sun" class="emblem-slot" title="Solar Emblem (Sunspire Oasis)">☀️</span>
+            <span id="emb_canopy" class="emblem-slot" title="Canopy Emblem (Emerald Canopy)">🌿</span>
+            <span id="emb_frost" class="emblem-slot" title="Aurora Emblem (Frostfjord Peaks)">❄️</span>
+            <span id="emb_atlas" class="emblem-slot crown-slot" title="Atlas Crown (Grand Trial)">👑</span>
+          </div>
+          <div class="resource-strip">
+            <span class="res-pill">🪙 <strong id="coinCount">200</strong></span>
+            <span class="res-pill">🔴 <strong id="orbCount">10</strong></span>
+            <span class="res-pill">🍓 <strong id="berryCount">5</strong></span>
+            <span class="res-pill">📖 <strong id="dexCount">1/14</strong></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Top-Center: Zone / Objective Toast -->
+      <div id="toastBanner" class="toast-banner hidden">
+        <div id="toastTitle" class="toast-title">Welcome to Compass Harbor!</div>
+        <div id="toastSub" class="toast-sub">Visit the World Compass Portal or press [M] to explore regions!</div>
+      </div>
+
+      <!-- Top-Right: Toolbar & Radar Minimap -->
+      <div class="hud-top-right">
+        <div class="toolbar">
+          <button id="btnMap" class="pill-btn accent-btn" title="World Fast-Travel Map (M)">🗺️ Travel [M]</button>
+          <button id="btnDex" class="pill-btn" title="World Atlas Guide (B)">📖 Atlas [B]</button>
+          <button id="btnParty" class="pill-btn" title="Manage Party & Bag (P)">🎒 Squad [P]</button>
+          <button id="btnMusic" class="icon-btn" title="Toggle Music">🎵</button>
+          <button id="btnSfx" class="icon-btn" title="Toggle Sound">🔊</button>
+        </div>
+        <div class="minimap-wrap" title="Local Radar (Pink=Wild, Gold=Champion, Blue=Portal)">
+          <canvas id="minimapCanvas" width="150" height="150"></canvas>
+          <span class="compass-n">N</span>
+        </div>
+      </div>
+
+      <!-- Bottom-Left: Active Party Strip (Click to swap walking Buddy!) -->
+      <div class="hud-bottom-left">
+        <div id="partyStrip" class="party-strip"></div>
+      </div>
+
+      <!-- Bottom-Center: Context Prompt & Controls Hint -->
+      <div class="hud-bottom-center">
+        <button id="interactPrompt" class="interact-prompt hidden">✨ Interact [E]</button>
+        <div class="controls-bar">
+          <span><strong>WASD / Arrows</strong> Move</span>
+          <span><strong>Q / R or Drag</strong> Rotate Cam</span>
+          <span><strong>F</strong> Cheer Buddy</span>
+          <span><strong>M</strong> Fast Travel</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== WILD CATCHING OVERLAY (Let's Go Ring Throw!) ==================== -->
+    <div id="catchOverlay" class="catch-overlay hidden">
+      <div class="catch-top-card glass-card">
+        <div class="catch-header">
+          <div>
+            <span id="catchName" class="catch-name">Kitsunabi</span>
+            <span id="catchShiny" class="shiny-badge hidden">✨ STARLIT</span>
+            <span id="catchLv" class="lv-badge">Lv. 7</span>
+          </div>
+          <div id="catchTypes" class="type-row"></div>
+        </div>
+        <div class="hp-track thin-track"><div id="catchHpFill" class="hp-fill"></div></div>
+        <div id="catchStatus" class="catch-status">Time your throw when the ring shrinks small!</div>
+      </div>
+
+      <!-- Shrinking Target Ring (positioned dynamically over the 3D creature!) -->
+      <div id="targetRingWrap" class="target-ring-wrap">
+        <div class="ring-outer"></div>
+        <div id="ringInner" class="ring-inner"></div>
+        <div id="ringGrade" class="ring-grade hidden">EXCELLENT!</div>
+      </div>
+
+      <div class="catch-bottom-bar glass-card">
+        <div class="orb-picker">
+          <button id="pickNormalOrb" class="orb-chip active" data-orb="normal">🔴 Terra (<span id="cntNormalOrb">10</span>)</button>
+          <button id="pickGreatOrb" class="orb-chip" data-orb="great">🔵 Great (<span id="cntGreatOrb">0</span>)</button>
+          <button id="pickUltraOrb" class="orb-chip" data-orb="ultra">🟡 Ultra (<span id="cntUltraOrb">0</span>)</button>
+        </div>
+        <div class="catch-actions">
+          <button id="btnThrowOrb" class="btn btn-primary btn-lg">🎯 Throw Orb [Space]</button>
+          <button id="btnTossBerry" class="btn btn-amber">🍓 Sweet Berry (<span id="cntBerryCatch">5</span>)</button>
+          <button id="btnCatchToBattle" class="btn btn-coral">⚔️ Battle!</button>
+          <button id="btnCatchFlee" class="btn btn-ghost">🏃 Leave</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== 3D TURN-BASED BATTLE OVERLAY ==================== -->
+    <div id="battleOverlay" class="battle-overlay hidden">
+      <!-- Top Right: Opponent Card -->
+      <div class="battle-enemy-card glass-card">
+        <div id="battleTrainerRow" class="trainer-row hidden">
+          <span id="battleTrainerName" class="trainer-name">🌸 Master Ren</span>
+          <span id="battleEnemyBalls" class="team-balls"></span>
+        </div>
+        <div class="mon-row">
+          <div>
+            <strong id="enemyName" class="mon-name">Kitsunabi</strong>
+            <span id="enemyShiny" class="shiny-badge hidden">✨</span>
+          </div>
+          <span id="enemyLv" class="lv-badge">Lv. 9</span>
+        </div>
+        <div id="enemyTypes" class="type-row"></div>
+        <div class="hp-track"><div id="enemyHpFill" class="hp-fill"></div></div>
+        <div id="enemyHpText" class="hp-text">54 / 54 HP</div>
+      </div>
+
+      <!-- Center Top: Narrator Banner -->
+      <div id="battleLog" class="battle-log glass-card">Wild Kitsunabi hopped forward!</div>
+
+      <!-- Bottom Battle Deck -->
+      <div class="battle-bottom">
+        <!-- Player Buddy Card -->
+        <div class="battle-player-card glass-card">
+          <div class="mon-row">
+            <div>
+              <strong id="playerMonName" class="mon-name">Fennspark</strong>
+              <span id="playerMonShiny" class="shiny-badge hidden">✨</span>
+            </div>
+            <span id="playerMonLv" class="lv-badge">Lv. 6</span>
+          </div>
+          <div id="playerMonTypes" class="type-row"></div>
+          <div class="hp-track"><div id="playerHpFill" class="hp-fill"></div></div>
+          <div class="hp-xp-meta">
+            <span id="playerHpText" class="hp-text">48 / 48 HP</span>
+            <span id="playerBuffText" class="buff-text"></span>
+          </div>
+          <div class="xp-track"><div id="playerXpFill" class="xp-fill"></div></div>
+        </div>
+
+        <!-- Move Grid + Battle Actions -->
+        <div class="battle-controls glass-card">
+          <div id="moveGrid" class="move-grid"></div>
+          <div class="battle-side-btns">
+            <button id="btnBattleCatch" class="btn btn-primary btn-sm">🔴 Catch</button>
+            <button id="btnBattlePotion" class="btn btn-mint btn-sm">🧪 Potion (<span id="cntPotionBattle">3</span>)</button>
+            <button id="btnBattleSwitch" class="btn btn-amber btn-sm">🔄 Switch</button>
+            <button id="btnBattleRun" class="btn btn-ghost btn-sm">🏃 Run</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL: WORLD FAST-TRAVEL MAP ==================== -->
+    <div id="mapModal" class="modal-backdrop hidden">
+      <div class="modal-card modal-wide">
+        <div class="modal-header">
+          <div>
+            <h2>🗺️ World Compass — Fast Travel</h2>
+            <p class="modal-sub">Hop between Compass Harbor and four iconic world habitats!</p>
+          </div>
+          <button class="close-btn" data-close="mapModal">✕</button>
+        </div>
+        <div id="regionGrid" class="region-grid"></div>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL: WORLD ATLAS (CREATURE & ABILITY GUIDE) ==================== -->
+    <div id="dexModal" class="modal-backdrop hidden">
+      <div class="modal-card modal-wide">
+        <div class="modal-header">
+          <div>
+            <h2>📖 TerraKin World Atlas &amp; Ability Guide</h2>
+            <p class="modal-sub">Inspect all 14 world creatures, their 4-move ability kits, elemental weaknesses, and full Type Chart.</p>
+          </div>
+          <button class="close-btn" data-close="dexModal">✕</button>
+        </div>
+        <div class="atlas-tabs">
+          <button id="tabAtlasCreatures" class="atlas-tab active" data-tab="creatures">🐾 Creatures (14)</button>
+          <button id="tabAtlasMoves" class="atlas-tab" data-tab="moves">✨ Moves &amp; Abilities (21)</button>
+          <button id="tabAtlasTypes" class="atlas-tab" data-tab="types">⚔️ Type Chart &amp; Tips</button>
+        </div>
+        <div id="dexGrid" class="dex-grid"></div>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL: SQUAD & SATCHEL ==================== -->
+    <div id="partyModal" class="modal-backdrop hidden">
+      <div class="modal-card modal-wide">
+        <div class="modal-header">
+          <div>
+            <h2>🎒 Explorer Squad &amp; Storage</h2>
+            <p class="modal-sub">Click a creature to set as your Walking Buddy, swap between Active Party (max 4) &amp; Sanctuary Box, or use Potions.</p>
+          </div>
+          <button class="close-btn" data-close="partyModal">✕</button>
+        </div>
+        <div id="partyModalBody" class="party-modal-body"></div>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL: MERCHANT PIP'S SHOP ==================== -->
+    <div id="shopModal" class="modal-backdrop hidden">
+      <div class="modal-card">
+        <div class="modal-header">
+          <div>
+            <h2>🛍️ Merchant Pip’s Outfitter</h2>
+            <p class="modal-sub">Coins available: <strong>🪙 <span id="shopCoins">200</span></strong></p>
+          </div>
+          <button class="close-btn" data-close="shopModal">✕</button>
+        </div>
+        <div id="shopGrid" class="shop-grid"></div>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL: DIALOGUE / CHAMPION CHALLENGE ==================== -->
+    <div id="dialogModal" class="modal-backdrop hidden">
+      <div class="modal-card dialog-card">
+        <div id="dialogBadge" class="dialog-badge">🌸 Regional Champion</div>
+        <h2 id="dialogSpeaker">Master Ren</h2>
+        <p id="dialogText" class="dialog-text"></p>
+        <div id="dialogActions" class="dialog-actions"></div>
+      </div>
+    </div>
+
+    <!-- ==================== START / STARTER SELECTION SCREEN ==================== -->
+    <div id="startScreen" class="start-screen">
+      <div class="start-panel">
+        <div class="brand-pill">✨ 3D WORLD CREATURE ADVENTURE</div>
+        <h1 class="game-title">TerraKin</h1>
+        <p class="game-tagline">
+          Explore sunlit habitats across the globe, befriend wildlife &amp; world folklore creatures with timed orb throws, train your walking buddy, and challenge four Regional Champions!
+        </p>
+
+        <div id="continueBox" class="continue-box hidden">
+          <button id="btnContinueSave" class="btn btn-primary btn-xl">▶ Continue Saved Adventure</button>
+          <button id="btnResetSave" class="btn btn-ghost">↺ Start Fresh</button>
+        </div>
+
+        <div id="starterSection">
+          <h3 class="starter-heading">Choose Your First World Buddy!</h3>
+          <div class="starter-grid">
+            <button class="starter-card" data-starter="fennspark">
+              <div class="starter-emoji">🦊⚡</div>
+              <div class="starter-name">Fennspark</div>
+              <div class="starter-origin">Sahara • Electric / Fire</div>
+              <p>Fast fennec fox with crackling lightning ears &amp; fiery spirit!</p>
+            </button>
+            <button class="starter-card" data-starter="axolume">
+              <div class="starter-emoji">🦎💧</div>
+              <div class="starter-name">Axolume</div>
+              <div class="starter-origin">Americas • Water / Spirit</div>
+              <p>Glowing starry axolotl with soothing healing waves &amp; cosmic charm!</p>
+            </button>
+            <button class="starter-card" data-starter="panbambu">
+              <div class="starter-emoji">🐼🌿</div>
+              <div class="starter-name">Panbambu</div>
+              <div class="starter-origin">East Asia • Grass</div>
+              <p>Plucky red panda with a spinning bamboo crest &amp; sturdy heart!</p>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="math3d.js"></script>
+  <script src="creatures.js"></script>
+  <script src="renderer3d.js"></script>
+  <script src="models.js"></script>
+  <script src="world.js"></script>
+  <script src="audio.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>

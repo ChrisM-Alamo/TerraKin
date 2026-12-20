@@ -1,0 +1,22 @@
+# OS junk files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editor / IDE settings
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Logs & temporary files
+*.log
+tmp/
+temp/
+
+# Build outputs
+node_modules/
+dist/
+build/
+.env
+.env.local
